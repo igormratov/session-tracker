@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Сессия на отлично!</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<div id="app">
+  <div class="header">
+    <h1 style="cursor: pointer;" id="appLogoTitle" title="О разработчике">📚 Сессия на отлично!</h1>
+    <div class="header-actions">
+      <button id="btnSettings">⚙️ Настройки</button>
+      <button id="btnOpenAddForm">➕ Добавить</button>
+      <button class="btn-primary" id="btnExportForAI" style="background-color: #6B46C1; color: white;">🤖 Для ИИ</button>
+      <button id="btnToggleTheme">🌓</button>
+    </div>
+  </div>
+
+  <div id="examModeBanner" class="exam-mode-banner" style="display:none"></div>
+
+  <div class="tabs" id="tabsBar">
+    <button class="tab active" data-tab="all">Главная</button>
+    <button class="tab" data-tab="session">Сессия</button>
+    <button class="tab" data-tab="debts">Хвосты</button>
+    <button class="tab" data-tab="archive">Архив</button>
+  </div>
+
+  <div class="period-bar" id="periodBar">
+    <button class="period-btn" data-days="3">3 дня</button>
+    <button class="period-btn active" data-days="7">7 дн.</button>
+    <button class="period-btn" data-days="10">10 дн.</button>
+    <button class="period-btn" data-days="14">14 дн.</button>
+    <button class="period-btn" data-days="60">60 дн.</button>
+  </div>
+
+  <div class="filters" id="filtersBar">
+    <select id="filterCategory">
+      <option value="">Все типы</option>
+      <option value="session">Экзамен</option>
+      <option value="session-consult">Консультация</option>
+      <option value="session-prep">Подготовка</option>
+      <option value="debt">Хвосты</option>
+    </select>
+    <select id="filterAcceptance">
+      <option value="">Все статусы</option>
+      <option value="not_submitted">Не сдано</option>
+      <option value="prepared">Подготовлено</option>
+      <option value="submitted">Сдано</option>
+      <option value="accepted">Принято</option>
+    </select>
+  </div>
+
+  <div class="settings-panel" id="settingsPanel">
+    <h3>⚙️ Настройки</h3>
+    <div class="settings-row">
+      <div class="toggle-switch" id="themeToggle"></div>
+      <span>Тёмная тема</span>
+    </div>
+    
+    <div class="settings-row" style="margin-top:8px;">
+      <div class="toggle-switch" id="examModeToggle"></div>
+      <span style="color:var(--danger); font-weight:500;">Режим экзаменов</span>
+    </div>
+
+    <div class="settings-row" style="margin-top:16px;">
+      <span style="font-size:13px;color:var(--text2);">Авторизация:</span>
+    </div>
+    <div class="form-row" style="margin-top:4px;">
+      <select id="authRole" style="flex:1;">
+        <option value="Студент">Студент</option>
+        <option value="Папа">Папа</option>
+        <option value="Мама">Мама</option>
+      </select>
+      <input type="password" id="pinInput" placeholder="PIN" style="width:80px;">
+      <button class="btn btn-primary btn-sm" id="btnLoginAuth">Войти</button>
+    </div>
+    <div class="form-row" style="margin-top:6px">
+      <button class="btn btn-ghost btn-sm" id="btnManualSync">🔄 Синхронизировать БД</button>
+    </div>
+
+    <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
+    <div style="font-size:13px;font-weight:600;margin-bottom:8px">Резервное копирование</div>
+    <div class="form-row">
+      <input type="file" id="csvFileInput" accept=".csv">
+      <button class="btn btn-ghost btn-sm" id="btnExportCSV">📄 Экспорт CSV</button>
+      <button class="btn btn-ghost btn-sm" id="btnExportJSON">💾 Backup JSON</button>
+      <button class="btn btn-ghost btn-sm" id="btnTriggerJSONFile">📂 Восст. JSON</button>
+      <input type="file" id="jsonFileInput" accept=".json" style="display:none">
+    </div>
+    <div id="importResult" class="import-result"></div>
+  </div>
+
+  <div class="add-form" id="addForm">
+    <h3>➕ Новая запись</h3>
+    <div class="form-row">
+      <select id="addCategory">
+        <option value="session">Сессия</option>
+        <option value="debt">Хвост</option>
+      </select>
+      <select id="addSubtype">
+        <option value="Экзамен">Экзамен</option>
+        <option value="Консультация">Консультация</option>
+        <option value="Подготовка">Подготовка</option>
+        <option value="Лабораторная">Лабораторная</option>
+        <option value="Курсовая">Курсовая</option>
+        <option value="Контрольная">Контрольная</option>
+        <option value="Пересдача">Пересдача</option>
+        <option value="Пропуск">Пропуск</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <input type="text" id="addTitle" placeholder="Предмет / Название" style="flex:2">
+    </div>
+    <div class="form-row">
+      <textarea id="addDesc" placeholder="Описание (необязательно)"></textarea>
+    </div>
+    <div class="form-row">
+      <input type="text" id="addDate" placeholder="ГГГГ-ММ-ДД">
+      <input type="text" id="addTime" placeholder="ЧЧ:ММ" style="max-width:100px">
+      <input type="text" id="addAudience" placeholder="Аудитория" style="max-width:120px">
+    </div>
+    <div class="form-row">
+      <select id="addPriority">
+        <option value="1">Приоритет: высокий</option>
+        <option value="2">Приоритет: средний</option>
+        <option value="3">Приоритет: низкий</option>
+      </select>
+      <select id="addEffort">
+        <option value="">Сложность</option>
+        <option value="15 мин">15 мин</option>
+        <option value="1 час">1 час</option>
+        <option value="3 часа">3 часа</option>
+        <option value="весь день">весь день</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <input type="text" id="addMinDate" placeholder="Мин. дата (ГГГГ-ММ-ДД)">
+      <input type="text" id="addLink" placeholder="Ссылка на материалы">
+    </div>
+    <div class="form-row">
+      <textarea id="addComment" placeholder="Комментарий"></textarea>
+    </div>
+    <div id="addConflict" class="conflict-warning" style="display:none"></div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" id="btnAddCancel">Отмена</button>
+      <button class="btn btn-primary" id="btnAddSave">Сохранить</button>
+    </div>
+  </div>
+
+  <div class="task-list" id="taskList"></div>
+
+  <div class="quick-add">
+    <div class="quick-add-row">
+      <input type="text" id="quickInput" placeholder="Быстрое добавление: Лаба по оптике завтра">
+      <button id="btnQuickAdd">+</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-overlay" id="editModal">
+    <div class="modal">
+      <button class="modal-close" id="btnEditClose">×</button>
+      <h3>✏️ Редактирование</h3>
+      <input type="hidden" id="editId">
+      <div class="form-row">
+        <select id="editCategory">
+          <option value="session">Сессия</option>
+          <option value="debt">Хвост</option>
+        </select>
+        <select id="editSubtype">
+          <option value="Экзамен">Экзамен</option>
+          <option value="Консультация">Консультация</option>
+          <option value="Подготовка">Подготовка</option>
+          <option value="Лабораторная">Лабораторная</option>
+          <option value="Курсовая">Курсовая</option>
+          <option value="Контрольная">Контрольная</option>
+          <option value="Пересдача">Пересдача</option>
+          <option value="Пропуск">Пропуск</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <input type="text" id="editTitle" placeholder="Предмет" style="flex:2">
+      </div>
+      <div class="form-row">
+        <textarea id="editDesc" placeholder="Описание"></textarea>
+      </div>
+      <div class="form-row">
+        <input type="text" id="editDate" placeholder="ГГГГ-ММ-ДД">
+        <input type="text" id="editTime" placeholder="ЧЧ:ММ" style="max-width:100px">
+        <input type="text" id="editAudience" placeholder="Аудитория" style="max-width:120px">
+      </div>
+      <div class="form-row">
+        <select id="editPriority">
+          <option value="1">Высокий</option>
+          <option value="2">Средний</option>
+          <option value="3">Низкий</option>
+        </select>
+        <select id="editAcceptance">
+          <option value="not_submitted">Не сдано</option>
+          <option value="prepared">Подготовлено</option>
+          <option value="submitted">Сдано</option>
+          <option value="accepted">Принято</option>
+        </select>
+        <select id="editEffort">
+          <option value="">Сложность</option>
+          <option value="15 мин">15 мин</option>
+          <option value="1 час">1 час</option>
+          <option value="3 часа">3 часа</option>
+          <option value="весь день">весь день</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <input type="text" id="editMinDate" placeholder="Мин. дата (ГГГГ-ММ-ДД)">
+        <input type="text" id="editLink" placeholder="Ссылка">
+      </div>
+      <div class="form-row">
+        <textarea id="editComment" placeholder="Комментарий"></textarea>
+      </div>
+      <div id="editConflict" class="conflict-warning" style="display:none"></div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" id="btnEditCancel">Отмена</button>
+        <button class="btn btn-primary" id="btnEditSave">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="rescheduleModal">
+    <div class="modal">
+      <button class="modal-close" id="btnRescheduleClose">×</button>
+      <h3>📅 Перенос хвоста</h3>
+      <input type="hidden" id="rescheduleId">
+      <div class="form-row">
+        <input type="text" id="rescheduleDate" placeholder="Новая дата (ГГГГ-ММ-ДД)">
+      </div>
+      <div id="rescheduleConflict" class="conflict-warning" style="display:none"></div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" id="btnRescheduleCancel">Отмена</button>
+        <button class="btn btn-primary" id="btnRescheduleConfirm">Перенести</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="aboutModal">
+    <div class="modal" style="text-align: center;">
+      <button class="modal-close" id="btnAboutClose">×</button>
+      <h3 style="margin-bottom: 16px;">О приложении</h3>
+      <img src="https://premarketing.ru/wp-content/uploads/2025/02/300_00004-4178674190_upscale_PS_kv.jpg" alt="Игорь Мратов" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; margin: 0 auto 15px; display: block; border: 3px solid var(--primary); box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+      <p style="font-size: 15px; margin-bottom: 8px;"><strong>Разработчик:</strong> Игорь Мратов</p>
+      <p style="font-size: 14px; margin-bottom: 8px;">TG: <a href="https://t.me/imratov" target="_blank" style="color: var(--primary); font-weight: bold; text-decoration: none;">@imratov</a></p>
+      <p style="font-size: 14px; margin-bottom: 16px;">Сайт: <a href="https://premarketing.ru/" target="_blank" style="color: var(--primary); text-decoration: none;">premarketing.ru</a></p>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
